@@ -1,9 +1,9 @@
 # DoomsDay BMS Watcher: setup guide
 
-Every 10 minutes the college server opens the BookMyShow page for 17 Dec. If **Cinepolis: Fun Republic Mall** has an **English, Infinity Vision 3D** show, your phone gets Telegram messages every 10 minutes until you reply `/stop`.
+Every 10 minutes your server opens the BookMyShow page for 17 Dec. If **Cinepolis: Fun Republic Mall** has an **English, Infinity Vision 3D** show, your phone gets Telegram messages every 10 minutes until you reply `/stop`.
 
 ```
- [college server] --cron every 10 min--> bms_watch.py --HTTPS--> bookmyshow.com
+ [your server] --cron every 10 min--> bms_watch.py --HTTPS--> bookmyshow.com
                                               |
                                               +--HTTPS--> api.telegram.org --> 📱 your phone
 ```
@@ -38,12 +38,12 @@ Commands you can send the bot: `/stop`, `/resume`, `/status`.
    Look for `"chat":{"id":123456789`. That number is your **chat ID**.
 
 ### Step B: Connect to the server
-1. Turn on the college VPN.
+1. Turn on the VPN, if your server needs one.
 2. `ssh yourusername@server-address` (whatever you've been given).
 
-Optional but nice: add this to `~/.ssh/config` on your **Mac**, and from then on you just type `ssh college`:
+Optional but nice: add this to `~/.ssh/config` on your **Mac**, and from then on you just type `ssh myserver`:
 ```
-Host college
+Host myserver
     HostName server-address
     User yourusername
     IdentityFile ~/.ssh/id_ed25519
@@ -65,10 +65,10 @@ crontab -l
 
 ### Step D: Copy the files (on your Mac, from this folder)
 ```bash
-ssh college 'mkdir -p ~/doomsday'
+ssh myserver 'mkdir -p ~/doomsday'
 ```
 ```bash
-scp bms_watch.py requirements.txt config.env.example run_loop.sh college:~/doomsday/
+scp bms_watch.py requirements.txt config.env.example run_loop.sh myserver:~/doomsday/
 ```
 
 ### Step E: Install (on the server)
@@ -81,7 +81,7 @@ python3 -m venv venv
 ```bash
 ./venv/bin/pip install -r requirements.txt
 ```
-If `pip` hangs or times out, your college probably uses an HTTP proxy. Ask the admin for the address and run `export https_proxy=http://proxy:port` first. If `python3 -m venv` fails with "ensurepip not available", ask the admin to install `python3-venv`.
+If `pip` hangs or times out, your network probably uses an HTTP proxy. Ask the admin for the address and run `export https_proxy=http://proxy:port` first. If `python3 -m venv` fails with "ensurepip not available", ask the admin to install `python3-venv`.
 
 ### Step F: Configure and test (on the server)
 ```bash
@@ -108,7 +108,7 @@ You should see something like:
 20261217: venues -> ['PVR: Brookefields Mall, Coimbatore', 'KG Cinemas: Coimbatore']
   FNCO listed: False
 ```
-**If `--check` shows `HTTP 403`** from the server (it works from home), Cloudflare is blocking the college's IP range. Run it 2–3 more times. If it never works, see "Plan B" in section 4.
+**If `--check` shows `HTTP 403`** from the server (it works from home), Cloudflare is blocking the server's IP range. Run it 2–3 more times. If it never works, see "Plan B" in section 4.
 
 ### Step G: Schedule it every 10 minutes
 ```bash
@@ -148,7 +148,7 @@ Also delete the bot in @BotFather (`/deletebot`). Leave the server the way you f
 
 **SSH.** An encrypted remote terminal. Your **key** is a cryptographic ID that proves who you are without sending a password. The **password** is the fallback. Never share either.
 
-**VPN.** The college server only accepts SSH from inside the college network. The VPN makes your laptop look like it's inside, so it's only needed for *you* to reach the server. The server's own internet access has nothing to do with your VPN.
+**VPN.** Some servers only accept SSH from inside their own network. The VPN makes your laptop look like it's inside, so it's only needed for *you* to reach the server. The server's own internet access has nothing to do with your VPN.
 
 **"No public IP".** Many machines share one public address through a router (this is called *NAT*), like a hostel with one gate. People **inside can go out** freely (HTTPS to BookMyShow and Telegram), but **nobody outside can knock on your room** directly. So:
 - ✅ Works: the script *calls out* to BMS and Telegram.
@@ -174,7 +174,7 @@ Also delete the bot in @BotFather (`/deletebot`). Leave the server the way you f
 4. **One-off blocks** are retried 3 times inside a run. You're only warned after about an hour of consecutive failures, so random blips don't spam you.
 5. **Telegram over Discord.** A Discord webhook is slightly quicker to create (just paste a URL). But Telegram's phone notifications are more reliable, and two-way `/stop` is easy without a public IP. Other options: **ntfy.sh** (no account, just an app and a topic name, but anyone who guesses the topic can read it), email over SMTP (slow, ends up in spam), or SMS via Twilio (costs money).
 
-**Plan B, if the college IP is blocked:** run the exact same setup on your laptop with cron, or try a free always-on VM (Oracle Cloud's free tier). Either takes 5 minutes, because the script doesn't care where it runs.
+**Plan B, if the server's IP is blocked:** run the exact same setup on your laptop with cron, or try a free always-on VM (Oracle Cloud's free tier). Either takes 5 minutes, because the script doesn't care where it runs.
 
 ---
 
