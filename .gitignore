@@ -1,2 +1,9 @@
-*env
-*.json
+# secrets
+config.env
+# runtime files
+state.json
+state.tmp
+watch.log
+.lock
+venv/
+__pycache__/

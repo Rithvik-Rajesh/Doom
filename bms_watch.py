@@ -48,7 +48,8 @@ TG_TOKEN = CFG.get("TG_BOT_TOKEN", "")
 TG_CHAT = CFG.get("TG_CHAT_ID", "")
 VENUE_CODE = CFG.get("BMS_VENUE_CODE", "FNCO")          # Cinepolis: Fun Republic Mall
 VENUE_LABEL = CFG.get("BMS_VENUE_LABEL", "Cinepolis: Fun Republic Mall")
-FORMAT_WORDS = [w.lower() for w in CFG.get("BMS_FORMAT_WORDS", "infinity,3d").split(",")]
+FORMAT_WORDS = [w.strip().lower() for w in CFG.get("BMS_FORMAT_WORDS", "infinity,3d").split(",") if w.strip()]
+FORMAT_LABEL = CFG.get("BMS_FORMAT_LABEL", "Infinity Vision 3D")  # only used in messages
 LANGUAGE = CFG.get("BMS_LANGUAGE", "english")
 DATES = [d.strip() for d in CFG.get("BMS_DATES", "20261217").split(",") if d.strip()]
 EVENT = CFG.get("BMS_EVENT", "ET00526306")
@@ -187,12 +188,15 @@ def check_date(date):
     cards = venue_cards(fetch_state_json(date))
     if not cards:
         raise RuntimeError("0 venues parsed (BMS changed layout?)")
-    names = [c["additionalData"].get("venueName", "?") for c in cards]
+    names = [f'{c["additionalData"].get("venueName", "?")} [{c["additionalData"].get("venueCode")}]'
+             for c in cards]
+    formats = {n: sorted({f[:90] for _, f in showtime_formats(c)}) for n, c in zip(names, cards)}
     target = next((c for c in cards if c["additionalData"].get("venueCode") == VENUE_CODE), None)
     if target is None:
-        return {"listed": False, "hits": [], "all": [], "venues": names}
+        return {"listed": False, "hits": [], "all": [], "venues": names, "formats": formats}
     shows = showtime_formats(target)
-    return {"listed": True, "hits": [s for s in shows if matches(s[1])], "all": shows, "venues": names}
+    return {"listed": True, "hits": [s for s in shows if matches(s[1])], "all": shows,
+            "venues": names, "formats": formats}
 
 
 # ------------------------------------------------------------------- main ---
@@ -229,7 +233,7 @@ def run():
 
     if hits:
         summary = "FOUND " + ", ".join(hits)
-        lines = [f"🚨🎬 {VENUE_LABEL} — Infinity Vision 3D is OPEN!"]
+        lines = [f"🚨🎬 {VENUE_LABEL} — {FORMAT_LABEL} is OPEN!"]
         for d, r in hits.items():
             lines.append(f"{d}: " + ", ".join(t for t, _ in r["hits"]))
             lines.append(page_url(d))
@@ -239,13 +243,13 @@ def run():
                 send(f"[{i + 1}/{SPAM_COUNT}] " + "\n".join(lines))
                 time.sleep(1.2)  # Telegram allows ~1 msg/sec per chat
     elif listed:
-        summary = "Cinepolis listed, but not Infinity 3D"
+        summary = f"venue listed, but no {FORMAT_LABEL} show"
         key = json.dumps({d: r["all"] for d, r in listed.items()}, sort_keys=True)
         if st.get("partial_key") != key and not stopped:  # notify once per change
             st["partial_key"] = key
             body = "\n".join(f"{d}: " + "; ".join(f"{t} [{f[:60]}]" for t, f in r["all"])
                              for d, r in listed.items())
-            send(f"👀 {VENUE_LABEL} is now listed, but no Infinity 3D show yet:\n{body}")
+            send(f"👀 {VENUE_LABEL} is now listed, but no {FORMAT_LABEL} show yet:\n{body}")
     else:
         summary = "not listed yet"
 
@@ -269,8 +273,12 @@ def main():
     if arg == "--check":
         for date in DATES:
             r = check_date(date)
-            print(f"\n{date}: venues -> {r['venues']}")
-            print(f"  {VENUE_CODE} listed: {r['listed']}")
+            print(f"\n{date}: venues showing it ({len(r['venues'])}):")
+            for v in r["venues"]:
+                print(f"   - {v}")
+                for f in r["formats"][v]:
+                    print(f"        format: {f}")
+            print(f"  your venue {VENUE_CODE} listed: {r['listed']}")
             for t, f in r["all"]:
                 print(f"   {t:>9}  {'MATCH ' if matches(f) else '      '}{f[:90]}")
         return
